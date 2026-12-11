@@ -12,6 +12,7 @@ export function seed() {
   if (!demo) {
     demo = createUser({ email: DEMO_EMAIL, password: DEMO_PASSWORD, name: 'Ms. Rivera' });
     if (process.env.DEMO_MCP_KEY) demo.mcpKey = process.env.DEMO_MCP_KEY;
+    demo.id = 'u_demo'; // fixed ids, so two serverless instances seeding at once write the same records
 
     const quiz = createQuiz(demo.id, {
       title: 'Our Solar System',
@@ -29,6 +30,9 @@ export function seed() {
         { type: 'true_false', prompt: 'Venus is the hottest planet, even though Mercury is closer to the Sun.', correct_boolean: true, explanation: 'Venus\'s thick CO₂ atmosphere traps heat, making it hotter than Mercury (about 465 °C).' },
       ],
     }, 'sample');
+    db.activity.filter((a) => a.quizId === quiz.id).forEach((a) => { a.quizId = 'qz_sample'; });
+    quiz.id = 'qz_sample';
+    quiz.slug = 'our-solar-system';
 
     const names = ['Aarav', 'Mia', 'Leo', 'Zara', 'Noah', 'Priya', 'Ethan', 'Sofia', 'Kai', 'Amara', 'Lucas', 'Isla', 'Omar', 'Chloe'];
     const q = quiz.questions;

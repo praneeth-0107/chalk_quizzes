@@ -59,7 +59,18 @@ Transport: Streamable HTTP, stateless, at `POST /mcp/<key>` (or `POST /mcp` with
 
 ## Deploy (to get it live on the internet)
 
-Any Node host with a persistent disk works. Data is a single JSON file in `DATA_DIR`.
+Chalk has two storage modes and picks one automatically:
+
+- **Redis mode** (used when `KV_REST_API_URL` + `KV_REST_API_TOKEN`, or `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, are set): data lives in Upstash Redis. This is what Vercel needs, because serverless functions have no lasting disk.
+- **File mode** (otherwise): data is a single JSON file in `DATA_DIR`. Use it locally or on any host with a persistent disk.
+
+**Vercel:**
+1. Import the GitHub repo in Vercel. `vercel.json` sets the Express preset. No build step is needed.
+2. Project → **Storage** → **Create** → **Upstash for Redis** (free tier) → connect it to the project. This adds the `KV_REST_API_*` variables.
+3. Optional: add `DEMO_MCP_KEY` so the demo classroom has a stable MCP link.
+4. Redeploy. Check `https://<project>.vercel.app/healthz`; it shows `"storage":"redis"` when Redis is connected.
+
+**Other hosts:**
 
 - **Render:** push to GitHub → render.com → New → Blueprint → pick the repo (`render.yaml` is included).
 - **Railway / Fly.io:** use the `Dockerfile`, mount a volume at `/data`.

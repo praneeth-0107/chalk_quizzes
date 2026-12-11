@@ -1,11 +1,12 @@
 // Chalk: Claude writes the quiz, Chalk runs the classroom.
 // This server contains NO AI and NO AI keys. It stores, serves, grades and measures.
 import express from 'express';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 
-import { load, getDb, flush } from './src/store.js';
+import { load, getDb, flush, mode, storageMiddleware } from './src/store.js';
 import { seed, DEMO_EMAIL, DEMO_PASSWORD } from './src/seed.js';
 import { createUser, login, startSession, endSession, requireUser, userByMcpKey, rotateMcpKey, publicUser, currentUser } from './src/auth.js';
 import { createQuiz, findQuiz, updateQuiz, deleteQuiz, publicQuiz, gradeAttempt, quizResults, quizSummary, describeCorrect } from './src/quiz.js';
@@ -15,12 +16,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
 
 load();
-seed();
+if (mode === 'file') seed();
 
 const app = express();
 app.set('trust proxy', true);
 app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
+
+// In redis mode (Vercel) data is loaded per request; make sure the demo classroom exists.
+const DATA_ROUTES = /^\/(api|mcp)(\/|$)/;
+app.use((req, res, next) => (DATA_ROUTES.test(req.path) ? storageMiddleware(req, res, next) : next()));
+app.use((req, res, next) => { if (mode === 'redis' && DATA_ROUTES.test(req.path)) seed(); next(); });
 
 const baseUrl = (req) => process.env.PUBLIC_URL?.replace(/\/$/, '') || `${req.protocol}://${req.get('host')}`;
 const wrap = (fn) => (req, res) => {
@@ -150,14 +156,22 @@ app.post('/api/public/quiz/:slug/attempt', wrap((req, res) => {
   });
 }));
 
-app.get('/healthz', (req, res) => res.json({ ok: true, ai_inside: false }));
+app.get('/healthz', (req, res) => res.json({ ok: true, storage: mode, ai_inside: false }));
 
 // ---------- Pages ----------
+// On Vercel, public/** is served by the CDN; these routes cover the page URLs everywhere else.
 const pub = path.join(__dirname, 'public');
+const page = (file) => {
+  const html = fs.readFileSync(path.join(__dirname, 'public', file), 'utf8');
+  return (req, res) => res.type('html').send(html);
+};
+app.get('/app', page('app.html'));
+app.get('/q/:slug', page('take.html'));
 app.use(express.static(pub, { extensions: ['html'] }));
-app.get('/app', (req, res) => res.sendFile(path.join(pub, 'app.html')));
-app.get('/q/:slug', (req, res) => res.sendFile(path.join(pub, 'take.html')));
 
-app.listen(PORT, () => console.log(`Chalk running on http://localhost:${PORT}  (MCP: /mcp/<key>)`));
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => console.log(`Chalk running on http://localhost:${PORT}  (storage: ${mode}, MCP: /mcp/<key>)`));
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { flush(); } catch {} process.exit(0); });
+}
 
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { flush(); } catch {} process.exit(0); });
+export default app;
