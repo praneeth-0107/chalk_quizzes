@@ -15,7 +15,8 @@ const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_R
 const PREFIX = process.env.REDIS_PREFIX || 'chalk:';
 export const mode = REDIS_URL && REDIS_TOKEN ? 'redis' : 'file';
 
-const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), 'data');
+// On Vercel without Redis only /tmp is writable (and it is wiped often): fine for a smoke test, not for real use.
+const DATA_DIR = process.env.DATA_DIR || (process.env.VERCEL ? '/tmp/chalk' : path.join(process.cwd(), 'data'));
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
 // collection -> the field that identifies a record
