@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chalk: Claude writes the quiz, Chalk runs the classroom</title>
+  <meta name="description" content="Connect your Claude to Chalk. Ask for a quiz, and Chalk hosts it at a share link, grades every student instantly and shows you where the class struggled. No AI inside." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%231f3b33'/><text x='50' y='72' font-size='64' text-anchor='middle' fill='%23f4efe3' font-family='cursive'>C</text></svg>" />
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+    nav.top { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+    nav.top .links { display: flex; gap: 10px; align-items: center; }
+    nav.top .links a.plain { text-decoration: none; font-weight: 500; padding: .5em .8em; color: var(--ink-2); }
+
+    .hero { display: grid; grid-template-columns: 1.02fr 1fr; gap: 56px; align-items: center; padding: 40px 0 80px; }
+    .eyebrow { display: inline-flex; gap: .5em; align-items: center; font-size: .82rem; font-weight: 600; background: var(--card); border: 1.5px solid var(--line); padding: .35em .8em; border-radius: 999px; }
+    .eyebrow b { color: var(--coral); }
+    .hero h1 { font-size: clamp(2.6rem, 5.2vw, 4.4rem); margin: 18px 0 18px; font-weight: 800; }
+    .hero h1 .scribble { position: relative; white-space: nowrap; }
+    .hero h1 .scribble svg { position: absolute; left: -4%; bottom: -.18em; width: 108%; height: .5em; }
+    .hero p.lede { font-size: 1.18rem; color: var(--ink-2); max-width: 34em; margin: 0 0 28px; }
+    .hero .ctas { display: flex; gap: 12px; flex-wrap: wrap; }
+    .hero .note { margin-top: 18px; font-family: var(--hand); font-size: 1.35rem; color: var(--muted); transform: rotate(-1.5deg); }
+
+    /* Animated demo */
+    .demo { position: relative; display: flex; flex-direction: column; min-height: 470px; }
+    .chat {
+      background: var(--card); border: 1.5px solid var(--line); border-radius: 18px; padding: 16px; box-shadow: var(--shadow);
+      width: 82%; position: relative; z-index: 2;
+    }
+    .chat .bar { display: flex; gap: 6px; margin-bottom: 12px; }
+    .chat .bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+    .chat .who { font-size: .72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+    .bubble { background: var(--paper-2); border-radius: 14px; padding: 10px 14px; font-size: .95rem; min-height: 2.6em; }
+    .bubble.user { background: var(--ink); color: var(--paper); margin-left: 18%; border-bottom-right-radius: 4px; }
+    .bubble .caret { display: inline-block; width: 2px; height: 1em; background: currentColor; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    .tool { margin-top: 10px; display: flex; align-items: center; gap: 8px; font-size: .82rem; color: var(--muted); opacity: 0; transition: opacity .3s; }
+    .tool.on { opacity: 1; }
+    .tool code { background: #fbe8df; color: #a3442a; padding: .1em .45em; border-radius: 6px; font-weight: 600; }
+    .spin { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--coral); border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .demo .board { position: relative; align-self: flex-end; margin-top: -18px; width: 74%; padding: 22px 24px 20px; z-index: 1; opacity: 0; transform: translateY(18px) rotate(1.5deg); transition: all .6s cubic-bezier(.2, .9, .3, 1.2); }
+    .demo .board.on { opacity: 1; transform: translateY(0) rotate(1.5deg); }
+    .board .bt { display: flex; justify-content: space-between; align-items: center; font-size: .78rem; opacity: .75; }
+    .board h3 { font-family: var(--hand); font-size: 2rem; font-weight: 700; margin: 6px 0 10px; color: #fff; }
+    .scores { display: grid; gap: 7px; margin-top: 8px; }
+    .score { display: grid; grid-template-columns: 70px 1fr 38px; align-items: center; gap: 10px; font-family: var(--hand); font-size: 1.25rem; opacity: 0; transform: translateX(-8px); transition: all .4s; }
+    .score.on { opacity: 1; transform: none; }
+    .score .bar2 { height: 8px; border-radius: 4px; background: rgba(244, 239, 227, .15); overflow: hidden; }
+    .score .bar2 > i { display: block; height: 100%; width: 0; background: var(--yellow); border-radius: 4px; transition: width .9s ease-out; }
+    .flow-arrow { position: absolute; left: 2%; bottom: 150px; font-family: var(--hand); font-size: 1.4rem; color: var(--coral); transform: rotate(-8deg); opacity: 0; transition: opacity .4s; z-index: 3; }
+    .flow-arrow.on { opacity: 1; }
+
+    section.band { padding: 80px 0; }
+    section.band h2 { font-size: clamp(2rem, 3.6vw, 2.9rem); margin-bottom: 14px; }
+    section.band .sub { color: var(--ink-2); max-width: 40em; font-size: 1.08rem; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 40px; }
+    .step { background: var(--card); border: 1.5px solid var(--line); border-radius: 18px; padding: 26px; position: relative; }
+    .step .n { font-family: var(--hand); font-size: 3rem; line-height: 1; color: var(--coral); }
+    .step h3 { font-size: 1.3rem; margin: 6px 0 8px; }
+    .step p { margin: 0; color: var(--ink-2); }
+    .step .who { position: absolute; top: 22px; right: 22px; }
+
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 40px; }
+    .col { border-radius: 18px; padding: 28px; }
+    .col.claude { background: #fbe8df; }
+    .col.chalk { background: var(--board); color: var(--chalk); }
+    .col h3 { font-size: 1.5rem; margin-bottom: 14px; }
+    .col ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+    .col li { display: flex; gap: 10px; align-items: flex-start; }
+    .col li::before { content: '✓'; font-weight: 800; }
+    .col.chalk li::before { color: var(--yellow); }
+
+    .why { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 36px; }
+    .why div { border-top: 3px solid var(--ink); padding-top: 14px; }
+    .why b { display: block; font-family: var(--display); font-size: 1.15rem; margin-bottom: 4px; }
+    .why span { color: var(--ink-2); font-size: .95rem; }
+
+    .pricing { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 40px; align-items: stretch; }
+    .plan { background: var(--card); border: 1.5px solid var(--line); border-radius: 18px; padding: 28px; display: flex; flex-direction: column; }
+    .plan.hot { border-color: var(--ink); box-shadow: 6px 6px 0 var(--yellow); }
+    .plan .price { font-family: var(--display); font-size: 2.6rem; font-weight: 800; margin: 8px 0 2px; }
+    .plan .price small { font-size: 1rem; font-weight: 500; color: var(--muted); font-family: var(--body); }
+    .plan ul { padding-left: 1.1em; color: var(--ink-2); flex: 1; }
+    .plan li { margin: 6px 0; }
+
+    .cta { margin: 40px 0 90px; padding: 56px; text-align: center; }
+    .cta h2 { font-family: var(--hand); font-size: clamp(2.4rem, 5vw, 3.6rem); color: #fff; font-weight: 700; }
+    .cta p { opacity: .85; margin: 10px 0 26px; font-size: 1.1rem; }
+    footer { border-top: 1.5px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: .9rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+
+    @media (max-width: 900px) {
+      .hero, .split { grid-template-columns: 1fr; }
+      .steps, .pricing { grid-template-columns: 1fr; }
+      .why { grid-template-columns: 1fr 1fr; }
+      .demo { min-height: 0; }
+      nav.top .links a.plain { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="top">
+      <a class="logo" href="/"><span class="logo-mark">C</span>Chalk</a>
+      <div class="links">
+        <a class="plain" href="#how">How it works</a>
+        <a class="plain" href="#pricing">Pricing</a>
+        <a class="btn ghost sm" href="/app">Log in</a>
+        <a class="btn sm" href="/app#/signup">Start free</a>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <div>
+        <span class="eyebrow">🔌 Works with the Claude you already pay for · <b>No AI inside</b></span>
+        <h1>Claude writes the quiz.<br /><span class="scribble">Chalk runs
+          <svg viewBox="0 0 300 20" preserveAspectRatio="none"><path d="M3 14 C 60 4, 120 18, 180 9 S 270 6, 297 12" stroke="#f2c14e" stroke-width="7" fill="none" stroke-linecap="round"/></svg></span>
+          the class.</h1>
+        <p class="lede">Ask Claude for a quiz on anything. It lands in Chalk as an editable draft. Tweak a question, hit publish, and share one link. Every student is graded the moment they submit, and you see exactly which ideas didn’t land.</p>
+        <div class="ctas">
+          <a class="btn coral" href="/app#/signup">Create your free classroom →</a>
+          <button class="btn ghost" id="demoBtn">Try the demo account</button>
+        </div>
+        <div class="note">↳ Teachers, trainers & onboarding leads: set up in 2 minutes</div>
+      </div>
+
+      <div class="demo" aria-hidden="true">
+        <div class="chat">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <div class="who">You → Claude</div>
+          <div class="bubble user" id="typed"><span class="caret"></span></div>
+          <div class="who" style="margin-top:12px">Claude</div>
+          <div class="bubble" id="reply">&nbsp;</div>
+          <div class="tool" id="tool"><span class="spin"></span> using <code>chalk · create_quiz</code></div>
+        </div>
+        <div class="flow-arrow" id="arrow">lands in Chalk ↘</div>
+        <div class="board" id="board">
+          <div class="bt"><span>💧 Science · Grade 5</span><span class="pill live" style="background:rgba(223,243,230,.15);color:#bfe8cf">Live</span></div>
+          <h3>The Water Cycle</h3>
+          <div style="font-size:.8rem;opacity:.7">10 questions · chalk.quiz/q/water-cycle</div>
+          <div class="scores" id="scores"></div>
+        </div>
+      </div>
+    </header>
+  </div>
+
+  <section class="band" id="how" style="background:var(--paper-2)">
+    <div class="wrap">
+      <h2>From a sentence in Claude to a graded class in 60 seconds.</h2>
+      <p class="sub">Claude is brilliant at writing questions. It can’t hand out a link to 30 students, grade them, or remember tomorrow how they did. That’s Chalk.</p>
+      <div class="steps">
+        <div class="step"><span class="pill claude who">Claude</span><div class="n">1</div><h3>Ask in plain words</h3><p>“10 questions on fractions for Grade 4, mix multiple choice and short answer, explain each answer.” Paste a textbook chapter or a photo of your notes if you like.</p></div>
+        <div class="step"><span class="pill who">You</span><div class="n">2</div><h3>Review & tweak</h3><p>It lands in your Chalk dashboard instantly. Fix a word, swap an option, change the pass mark. Then publish.</p></div>
+        <div class="step"><span class="pill live who">Chalk</span><div class="n">3</div><h3>Share, grade, learn</h3><p>Students open one link on any device. No accounts. Instant feedback for them, a live results board for you.</p></div>
+      </div>
+
+      <div class="split">
+        <div class="col claude">
+          <h3>Claude does the thinking</h3>
+          <ul>
+            <li>Writes questions at the right level</li>
+            <li>Picks believable wrong answers</li>
+            <li>Explains every correct answer</li>
+            <li>Reads your results and writes the follow-up quiz on the gaps</li>
+          </ul>
+          <p class="muted" style="margin:16px 0 0;font-size:.9rem">Paid for by your own Claude plan.</p>
+        </div>
+        <div class="col chalk">
+          <h3>Chalk does everything else</h3>
+          <ul>
+            <li>Hosts the quiz at a share link, 24/7</li>
+            <li>Grades instantly and the same way every time</li>
+            <li>Remembers every attempt, question by question</li>
+            <li>Lets you edit anything, any time</li>
+          </ul>
+          <p style="margin:16px 0 0;font-size:.9rem;opacity:.7">Zero AI cost, so it stays cheap.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>Why not just ask Claude?</h2>
+      <p class="sub">Because a quiz in a chat window is a dead end. A quiz in Chalk is a classroom tool.</p>
+      <div class="why">
+        <div><b>One link, whole class</b><span>Students don’t need Claude or an account. They just need the link.</span></div>
+        <div><b>Fair, instant grading</b><span>Same answer key for everyone, scored in milliseconds, no grading pile.</span></div>
+        <div><b>It remembers</b><span>Every answer is saved. See which question tripped up 60% of the class.</span></div>
+        <div><b>The loop closes</b><span>Ask Claude “what did they struggle with?” It reads Chalk’s results and writes the re-teach quiz.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="pricing" style="background:var(--paper-2)">
+    <div class="wrap">
+      <h2>Simple pricing. No AI tax.</h2>
+      <p class="sub">Other quiz tools charge for “AI credits”. You already pay for Claude, so we don’t charge you twice.</p>
+      <div class="pricing">
+        <div class="plan"><b>Free</b><div class="price">$0</div><span class="muted">forever</span><ul><li>3 live quizzes</li><li>40 attempts / month</li><li>Claude connector</li></ul><a class="btn ghost" href="/app#/signup">Start free</a></div>
+        <div class="plan hot"><b>Teacher</b><div class="price">$6<small>/month</small></div><span class="muted">billed yearly, $8 monthly</span><ul><li>Unlimited quizzes & attempts</li><li>Results export (CSV)</li><li>Time limits & pass marks</li><li>Follow-up quiz loop with Claude</li></ul><a class="btn" href="/app#/signup">Start 14-day trial</a></div>
+        <div class="plan"><b>School</b><div class="price">$3<small>/teacher/mo</small></div><span class="muted">from 20 teachers</span><ul><li>Shared question banks</li><li>Department-wide results</li><li>SSO & admin controls</li></ul><a class="btn ghost" href="mailto:hello@chalk.quiz">Talk to us</a></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <div class="board cta">
+      <h2>Your next quiz is one sentence away.</h2>
+      <p>Connect Chalk to Claude in under two minutes.</p>
+      <a class="btn yellow" href="/app#/signup">Get my connector link →</a>
+    </div>
+    <footer><span>© 2026 Chalk · Made for teachers who’d rather teach than grade.</span><span>🔌 MCP-native · 🚫 No AI keys inside · ✅ Works with Claude</span></footer>
+  </div>
+
+  <script>
+    document.getElementById('demoBtn').onclick = async () => {
+      await fetch('/api/auth/demo', { method: 'POST' });
+      location.href = '/app';
+    };
+
+    // Little looping story: prompt → Claude → Chalk → scores.
+    const prompt = 'Make a 10-question quiz on the water cycle for Grade 5 and put it in Chalk';
+    const reply = 'Done! “The Water Cycle” is live in Chalk with 10 questions and explanations. Here’s the share link for your class.';
+    const students = [['Aarav', 90], ['Mia', 100], ['Leo', 70], ['Zara', 80]];
+    const $ = (id) => document.getElementById(id);
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    async function type(el, text, speed) {
+      el.innerHTML = '<span class="caret"></span>';
+      for (let i = 1; i <= text.length; i++) { el.innerHTML = text.slice(0, i) + '<span class="caret"></span>'; await sleep(speed); }
+      el.innerHTML = text;
+    }
+    async function loop() {
+      while (true) {
+        $('reply').innerHTML = '&nbsp;'; $('tool').classList.remove('on'); $('board').classList.remove('on'); $('arrow').classList.remove('on'); $('scores').innerHTML = '';
+        await sleep(500);
+        await type($('typed'), prompt, 32);
+        await sleep(400);
+        $('tool').classList.add('on');
+        await sleep(1300);
+        $('tool').classList.remove('on');
+        $('board').classList.add('on'); $('arrow').classList.add('on');
+        await type($('reply'), reply, 14);
+        await sleep(500);
+        for (const [n, s] of students) {
+          const row = document.createElement('div');
+          row.className = 'score';
+          row.innerHTML = `<span>${n}</span><span class="bar2"><i></i></span><span>${s}%</span>`;
+          $('scores').appendChild(row);
+          await sleep(60);
+          row.classList.add('on'); row.querySelector('i').style.width = s + '%';
+          await sleep(650);
+        }
+        await sleep(4200);
+      }
+    }
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) loop();
+    else { $('typed').textContent = prompt; $('reply').textContent = reply; $('board').classList.add('on'); }
+  </script>
+</body>
+</html>

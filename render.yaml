@@ -1,0 +1,20 @@
+# One-click deploy on Render (render.com → New → Blueprint → pick this repo).
+services:
+  - type: web
+    name: chalk-quizzes
+    runtime: node
+    plan: starter            # needs a persistent disk; free plan has none
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data
+      - key: DEMO_MCP_KEY     # fixed key for the public demo classroom, so reviewers get a stable MCP link
+        generateValue: true
+    disk:
+      name: chalk-data
+      mountPath: /var/data
+      sizeGB: 1
